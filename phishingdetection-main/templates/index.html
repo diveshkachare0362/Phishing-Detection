@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHIELD – Secure Hyperlink Inspection and Evaluation For Link Detection</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --blue:    #2563eb;
+            --blue-dk: #1d4ed8;
+            --blue-lt: #eff6ff;
+            --red:     #dc2626;
+            --amber:   #d97706;
+            --green:   #16a34a;
+            --gray-50:  #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-400: #9ca3af;
+            --gray-500: #6b7280;
+            --gray-700: #374151;
+            --gray-800: #1f2937;
+            --gray-900: #111827;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #fff;
+            color: var(--gray-900);
+            min-height: 100vh;
+        }
+
+        /* ── TOPBAR ────────────────────────────────── */
+        .topbar {
+            position: sticky; top: 0; z-index: 50;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 24px; height: 56px;
+            background: #fff;
+            border-bottom: 1px solid var(--gray-200);
+        }
+        .topbar-logo {
+            display: flex; align-items: center; gap: 8px;
+            text-decoration: none; color: var(--blue);
+            font-weight: 900; font-size: 15px; letter-spacing: 0.04em;
+        }
+        .topbar-logo svg { flex-shrink: 0; }
+        .topbar-right {
+            display: flex; align-items: center; gap: 12px;
+        }
+        .user-chip {
+            font-size: 13px; color: var(--gray-500);
+        }
+        .user-chip span { color: var(--gray-800); font-weight: 500; }
+        .btn-signout {
+            font-size: 13px; font-weight: 500;
+            padding: 6px 16px; border-radius: 6px;
+            border: 1.5px solid var(--blue);
+            color: var(--blue); background: #fff;
+            cursor: pointer; text-decoration: none;
+            transition: background .15s, color .15s;
+        }
+        .btn-signout:hover { background: var(--blue); color: #fff; }
+
+        /* ── HERO ──────────────────────────────────── */
+        .hero {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 64px 24px 48px;
+            text-align: center;
+        }
+        .hero-logo {
+            display: flex; align-items: center; gap: 18px;
+            margin-bottom: 16px;
+        }
+        .shield-icon {
+            width: 72px; height: 72px;
+        }
+        .hero-name {
+            font-size: clamp(36px, 6vw, 56px);
+            font-weight: 900;
+            color: var(--blue);
+            letter-spacing: 0.06em;
+        }
+        .hero-tagline {
+            font-size: 14px; color: var(--gray-500);
+            max-width: 480px; line-height: 1.7;
+            margin-bottom: 36px;
+        }
+        .hero-tagline strong { color: var(--gray-700); }
+
+        /* ── SCAN BOX ───────────────────────────────── */
+        .scan-wrap {
+            width: 100%; max-width: 640px;
+        }
+        .scan-bar {
+            display: flex; align-items: center;
+            border: 1.5px solid var(--gray-200);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 6px rgba(0,0,0,.07);
+            transition: border-color .2s, box-shadow .2s;
+            background: #fff;
+        }
+        .scan-bar:focus-within {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+        }
+        .scan-icon {
+            padding: 0 14px; color: var(--gray-400); flex-shrink: 0;
+            display: flex; align-items: center;
+        }
+        .scan-input {
+            flex: 1; padding: 14px 8px;
+            font-size: 15px; color: var(--gray-900);
+            border: none; outline: none; background: transparent;
+            font-family: 'Inter', sans-serif;
+        }
+        .scan-input::placeholder { color: var(--gray-400); }
+        .btn-scan {
+            padding: 0 28px; height: 100%; min-height: 50px;
+            background: var(--blue); color: #fff;
+            font-size: 14px; font-weight: 600;
+            border: none; cursor: pointer;
+            transition: background .15s;
+            font-family: 'Inter', sans-serif;
+            white-space: nowrap;
+        }
+        .btn-scan:hover:not(:disabled) { background: var(--blue-dk); }
+        .btn-scan:disabled { opacity: .6; cursor: not-allowed; }
+
+        .spinner {
+            display: none; align-items: center; gap: 10px;
+            margin-top: 14px; justify-content: center;
+            font-size: 13px; color: var(--blue);
+        }
+        .spinner.show { display: flex; }
+        .spin-ring {
+            width: 16px; height: 16px; border-radius: 50%;
+            border: 2px solid var(--blue);
+            border-top-color: transparent;
+            animation: spin .7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── DIVIDER ─────────────────────────────────── */
+        .divider {
+            width: 100%; max-width: 780px;
+            margin: 0 auto 0;
+            border: none; border-top: 1px solid var(--gray-100);
+        }
+
+        /* ── RESULT CARD ─────────────────────────────── */
+        .result-section {
+            display: none;
+            max-width: 780px; margin: 32px auto 64px;
+            padding: 0 24px;
+        }
+        .result-section.show { display: block; }
+
+        /* verdict banner */
+        .verdict-banner {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 16px;
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+        }
+        .verdict-banner.safe    { background: #f0fdf4; border: 1.5px solid #bbf7d0; }
+        .verdict-banner.suspicious { background: #fffbeb; border: 1.5px solid #fde68a; }
+        .verdict-banner.malicious  { background: #fef2f2; border: 1.5px solid #fecaca; }
+
+        .verdict-left { display: flex; align-items: center; gap: 14px; }
+        .verdict-icon { font-size: 32px; line-height: 1; }
+        .verdict-label {
+            font-size: 11px; font-weight: 600; letter-spacing: .07em;
+            text-transform: uppercase; color: var(--gray-500);
+            margin-bottom: 2px;
+        }
+        .verdict-text {
+            font-size: 24px; font-weight: 800;
+        }
+        .verdict-text.safe       { color: var(--green); }
+        .verdict-text.suspicious { color: var(--amber); }
+        .verdict-text.malicious  { color: var(--red); }
+
+        /* gauge */
+        .gauge-wrap { text-align: center; }
+        .gauge-label { font-size: 11px; color: var(--gray-400); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+        .gauge-ring { position: relative; width: 90px; height: 90px; margin: 0 auto; }
+        .gauge-ring svg { transform: rotate(-90deg); }
+        .gauge-num {
+            position: absolute; inset: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: 800; color: var(--gray-900);
+        }
+
+        /* summary */
+        .summary-card {
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+        }
+        .summary-card p { font-size: 14px; color: var(--gray-700); line-height: 1.7; }
+
+        /* reasons */
+        .reasons-card {
+            background: #fff;
+            border: 1px solid var(--gray-200);
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+        }
+        .card-title {
+            font-size: 11px; font-weight: 700; letter-spacing: .07em;
+            text-transform: uppercase; color: var(--gray-400);
+            margin-bottom: 12px;
+        }
+        .reasons-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+        .reasons-list li {
+            display: flex; align-items: flex-start; gap: 10px;
+            font-size: 13px; color: var(--gray-700); line-height: 1.6;
+        }
+        .reasons-list li::before {
+            content: '›'; font-size: 16px; color: var(--blue);
+            flex-shrink: 0; margin-top: -1px;
+        }
+
+        /* features / signals table */
+        .signals-table {
+            width: 100%; border-collapse: collapse;
+        }
+        .signals-table tr {
+            border-bottom: 1px solid var(--gray-100);
+        }
+        .signals-table tr:last-child { border-bottom: none; }
+        .signals-table td {
+            padding: 10px 8px;
+            font-size: 13px;
+            vertical-align: middle;
+        }
+        .sig-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            display: inline-block; flex-shrink: 0;
+        }
+        .sig-dot.ok      { background: #16a34a; }
+        .sig-dot.warn    { background: #d97706; }
+        .sig-dot.danger  { background: #dc2626; }
+        .sig-label  { font-weight: 600; color: var(--gray-800); width: 180px; }
+        .sig-value  { color: var(--gray-600); width: 130px; }
+        .sig-reason { color: var(--gray-500); font-size: 12px; }
+
+        /* alert banner */
+        .alert-banner {
+            display: none;
+            border-radius: 10px;
+            padding: 14px 20px;
+            margin-bottom: 20px;
+            font-size: 13px; font-weight: 500;
+        }
+        .alert-banner.show { display: flex; align-items: center; gap: 10px; }
+        .alert-banner.malicious { background: #fef2f2; border: 1.5px solid #fecaca; color: var(--red); }
+        .alert-banner.suspicious { background: #fffbeb; border: 1.5px solid #fde68a; color: var(--amber); }
+
+        /* block overlay */
+        .block-overlay {
+            display: none; position: fixed; inset: 0; z-index: 200;
+            background: rgba(0,0,0,.85);
+            flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 24px;
+        }
+        .block-overlay.show { display: flex; }
+        .block-overlay-icon { font-size: 56px; margin-bottom: 16px; }
+        .block-overlay h2 { font-size: 28px; font-weight: 800; color: #f87171; margin-bottom: 10px; }
+        .block-overlay p { color: #cbd5e1; max-width: 400px; font-size: 15px; line-height: 1.6; margin-bottom: 24px; }
+        .btn-dismiss {
+            padding: 10px 28px; border-radius: 8px;
+            background: #374151; color: #fff;
+            border: none; font-size: 14px; font-weight: 600;
+            cursor: pointer; font-family: 'Inter', sans-serif;
+        }
+        .btn-dismiss:hover { background: #4b5563; }
+
+        @media (max-width: 560px) {
+            .hero { padding: 40px 16px 32px; }
+            .hero-logo { gap: 12px; }
+            .hero-name { font-size: 28px; }
+            .verdict-banner { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Block Overlay -->
+    <div id="blockOverlay" class="block-overlay">
+        <div class="block-overlay-icon">🛑</div>
+        <h2>Access Blocked</h2>
+        <p>This link was classified as <strong>Malicious</strong>. SHIELD has prevented navigation to this page for your safety.</p>
+        <button class="btn-dismiss" onclick="document.getElementById('blockOverlay').classList.remove('show')">Dismiss</button>
+    </div>
+
+    <!-- Top Bar -->
+    <nav class="topbar">
+        <a class="topbar-logo" href="#">
+            <svg class="shield-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2L3 6V12C3 16.97 7.02 21.61 12 23C16.98 21.61 21 16.97 21 12V6L12 2Z" fill="#2563eb"/>
+                <path d="M10 17L6 13L7.41 11.59L10 14.17L16.59 7.58L18 9L10 17Z" fill="white"/>
+            </svg>
+            SHIELD
+        </a>
+        <div class="topbar-right">
+            <p class="user-chip">Signed in as <span>{{ user.email }}</span></p>
+            <a href="{{ url_for('logout') }}" class="btn-signout">Sign out</a>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-logo">
+            <svg class="shield-icon" width="72" height="72" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2L3 6V12C3 16.97 7.02 21.61 12 23C16.98 21.61 21 16.97 21 12V6L12 2Z" fill="#2563eb"/>
+                <path d="M10 17L6 13L7.41 11.59L10 14.17L16.59 7.58L18 9L10 17Z" fill="white"/>
+            </svg>
+            <span class="hero-name">SHIELD</span>
+        </div>
+        <p class="hero-tagline">
+            <strong>Secure Hyperlink Inspection and Evaluation For Link Detection</strong><br>
+            Analyse suspicious URLs to detect phishing, malware and deceptive links using AI-powered analysis.
+        </p>
+
+        <div class="scan-wrap">
+            <div class="scan-bar">
+                <span class="scan-icon">
+                    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+                    </svg>
+                </span>
+                <input id="urlInput" class="scan-input" type="text"
+                    placeholder="Search or scan a URL (e.g. https://example.com/login)"
+                    onkeydown="if(event.key==='Enter') analyzeURL()" />
+                <button id="scanBtn" class="btn-scan" onclick="analyzeURL()">Scan</button>
+            </div>
+            <div id="loading" class="spinner">
+                <div class="spin-ring"></div>
+                <span>Analysing URL…</span>
+            </div>
+        </div>
+    </section>
+
+    <hr class="divider">
+
+    <!-- Results -->
+    <section id="resultSection" class="result-section">
+
+        <!-- Alert banner (auto, only for malicious/suspicious) -->
+        <div id="alertBanner" class="alert-banner">
+            <span>⚠️</span>
+            <span id="alertBannerText"></span>
+        </div>
+
+        <!-- Verdict banner -->
+        <div id="verdictBanner" class="verdict-banner safe">
+            <div class="verdict-left">
+                <div id="verdictIcon" class="verdict-icon">✅</div>
+                <div>
+                    <p class="verdict-label">Verdict</p>
+                    <p id="verdictText" class="verdict-text safe">Safe</p>
+                </div>
+            </div>
+            <div class="gauge-wrap">
+                <p class="gauge-label">Fraud Risk</p>
+                <div class="gauge-ring">
+                    <svg width="90" height="90" viewBox="0 0 90 90">
+                        <circle cx="45" cy="45" r="38" fill="none" stroke="#e5e7eb" stroke-width="7"/>
+                        <circle id="gaugeArc" cx="45" cy="45" r="38" fill="none" stroke="#16a34a"
+                            stroke-width="7" stroke-linecap="round"
+                            stroke-dasharray="238.76" stroke-dashoffset="238.76"
+                            style="transition: stroke-dashoffset .7s ease, stroke .4s ease"/>
+                    </svg>
+                    <div class="gauge-num"><span id="riskPercentText">0%</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary-card">
+            <p class="card-title">Analysis Summary</p>
+            <p id="summaryText"></p>
+        </div>
+
+        <!-- Reasons -->
+        <div class="reasons-card">
+            <p class="card-title">Why this rating</p>
+            <ul id="reasonsList" class="reasons-list"></ul>
+        </div>
+
+        <!-- Technical signals -->
+        <div class="reasons-card" id="signalsCard">
+            <p class="card-title">Technical Signals</p>
+            <table id="topFeaturesList" class="signals-table"></table>
+        </div>
+
+    </section>
+
+    <script>
+        const GAUGE_CIRC = 2 * Math.PI * 38; // 238.76
+
+        function setGauge(pct, color) {
+            const arc = document.getElementById('gaugeArc');
+            arc.style.strokeDashoffset = GAUGE_CIRC * (1 - Math.min(100, Math.max(0, pct)) / 100);
+            arc.style.stroke = color;
+        }
+
+        function verdictConfig(v) {
+            if (v === 'Malicious')  return { cls: 'malicious',  icon: '🚨', color: '#dc2626' };
+            if (v === 'Suspicious') return { cls: 'suspicious', icon: '⚠️', color: '#d97706' };
+            return                           { cls: 'safe',      icon: '✅', color: '#16a34a' };
+        }
+
+        let lastNotifyMessage = '';
+        let lastSpokenMaliciousUrl = '';
+
+        async function sendNotify(verdict) {
+            const banner    = document.getElementById('alertBanner');
+            const bannerTxt = document.getElementById('alertBannerText');
+            if (!lastNotifyMessage) return;
+            try {
+                const r    = await fetch('/notify', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: lastNotifyMessage })
+                });
+                const data = await r.json();
+                if (!r.ok) return;
+
+                const email = (data.sent_to_email || '').trim();
+                const phone = (data.sent_to_phone || '').trim();
+
+                let msg = `Alert is being sent to your registered email (${email})`;
+                if (phone) msg += ` and mobile number (${phone})`;
+                msg += '.';
+
+                banner.className = `alert-banner show ${verdict === 'Malicious' ? 'malicious' : 'suspicious'}`;
+                bannerTxt.textContent = msg;
+            } catch (_) {}
+        }
+
+        function speakAlert(verdict, targetUrl) {
+            if (!('speechSynthesis' in window)) return;
+            if (verdict !== 'Malicious') return;
+            if (lastSpokenMaliciousUrl === targetUrl) return;
+
+            lastSpokenMaliciousUrl = targetUrl;
+            const msg = 'Warning. This link is classified as malicious. Please do not open this link.';
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(msg);
+            window.speechSynthesis.speak(u);
+        }
+
+        async function analyzeURL() {
+            const urlInput     = document.getElementById('urlInput');
+            const scanBtn      = document.getElementById('scanBtn');
+            const loading      = document.getElementById('loading');
+            const resultSec    = document.getElementById('resultSection');
+            const verdictBanner= document.getElementById('verdictBanner');
+            const verdictIcon  = document.getElementById('verdictIcon');
+            const verdictText  = document.getElementById('verdictText');
+            const riskPct      = document.getElementById('riskPercentText');
+            const summaryText  = document.getElementById('summaryText');
+            const reasonsList  = document.getElementById('reasonsList');
+            const featList     = document.getElementById('topFeaturesList');
+            const alertBanner  = document.getElementById('alertBanner');
+            const blockOverlay = document.getElementById('blockOverlay');
+
+            const targetUrl = urlInput.value.trim();
+            if (!targetUrl) { urlInput.focus(); return; }
+
+            // Reset
+            blockOverlay.classList.remove('show');
+            alertBanner.className = 'alert-banner';
+            resultSec.classList.remove('show');
+            scanBtn.disabled = true;
+            loading.classList.add('show');
+
+            try {
+                const res  = await fetch('/predict', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: targetUrl })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Prediction failed.');
+
+                const cfg = verdictConfig(data.verdict);
+                const pct = typeof data.risk_score_percent === 'number'
+                    ? data.risk_score_percent
+                    : Math.round((data.probability || 0) * 100);
+
+                // Verdict banner
+                verdictBanner.className = `verdict-banner ${cfg.cls}`;
+                verdictIcon.textContent  = cfg.icon;
+                verdictText.className    = `verdict-text ${cfg.cls}`;
+                verdictText.textContent  = data.verdict;
+                riskPct.textContent      = pct + '%';
+                setGauge(pct, cfg.color);
+
+                // Summary
+                summaryText.textContent = data.summary || '';
+
+                // Reasons
+                reasonsList.innerHTML = '';
+                (data.reasons || []).forEach(line => {
+                    const li = document.createElement('li');
+                    li.textContent = line;
+                    reasonsList.appendChild(li);
+                });
+
+                // Technical Signals — full human-readable table
+                const FEATURE_META = {
+                    url_length: {
+                        label: 'URL Length',
+                        format: v => `${Math.round(v)} characters`,
+                        status: v => v > 100 ? 'danger' : v > 75 ? 'warn' : 'ok',
+                        reason: v => v > 100 ? 'Very long URLs often hide the real destination or add fake paths.' :
+                                     v > 75  ? 'Moderately long — inspect the full path carefully.' :
+                                               'Short and clean — typical of legitimate sites.'
+                    },
+                    digit_to_letter_ratio: {
+                        label: 'Digit-to-Letter Ratio',
+                        format: v => `${(v * 100).toFixed(0)}%`,
+                        status: v => v > 0.4 ? 'danger' : v > 0.2 ? 'warn' : 'ok',
+                        reason: v => v > 0.4 ? 'High digit density — common in auto-generated phishing URLs (e.g. 5ecure-pay.com).' :
+                                     v > 0.2 ? 'Some digits present — verify the domain manually.' :
+                                               'Mostly letters — structurally normal.'
+                    },
+                    has_ip_address: {
+                        label: 'Raw IP Address',
+                        format: v => v ? '⚠ Detected' : '✓ None',
+                        status: v => v ? 'danger' : 'ok',
+                        reason: v => v ? 'Legitimate sites use domain names, not raw IPs. IPs are a classic phishing indicator.' :
+                                         'No IP address in host — normal.'
+                    },
+                    has_punycode: {
+                        label: 'Punycode / IDN',
+                        format: v => v ? '⚠ Detected (xn--)' : '✓ None',
+                        status: v => v ? 'danger' : 'ok',
+                        reason: v => v ? 'Punycode encodes Unicode characters (e.g. xn--pple-43d.com looks like аpple.com) — homograph attack.' :
+                                         'No punycode encoding detected.'
+                    },
+                    has_https: {
+                        label: 'HTTPS',
+                        format: v => v ? '✓ Present' : '✗ Missing',
+                        status: v => v ? 'ok' : 'warn',
+                        reason: v => v ? 'HTTPS present — encrypts traffic but does NOT guarantee the site is legitimate. Phishers use HTTPS freely.' :
+                                         'No HTTPS — data sent in plaintext, higher credential theft risk.'
+                    },
+                    subdomain_count: {
+                        label: 'Subdomain Depth',
+                        format: v => `${Math.round(v)} level(s)`,
+                        status: v => v >= 3 ? 'danger' : v >= 2 ? 'warn' : 'ok',
+                        reason: v => v >= 3 ? 'Deep subdomain chain — used to spoof brands (e.g. paypal.com.evil.com).' :
+                                     v >= 2 ? 'Multiple subdomains — verify the actual registered domain.' :
+                                               'At most one subdomain (e.g. www) — normal.'
+                    },
+                    count_at: {
+                        label: '@ Symbol',
+                        format: v => v > 0 ? `⚠ ${Math.round(v)} found` : '✓ None',
+                        status: v => v > 0 ? 'danger' : 'ok',
+                        reason: v => v > 0 ? 'An @ in the URL redirects the browser to the part after @, obscuring the real host.' :
+                                              'No @ symbol — normal.'
+                    },
+                    count_hyphen: {
+                        label: 'Hyphen Count',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v > 3 ? 'danger' : v > 1 ? 'warn' : 'ok',
+                        reason: v => v > 3 ? 'Excessive hyphens — commonly used in brand-spoofing domains (e.g. pay-pal-secure-login.com).' :
+                                     v > 1  ? 'Some hyphens — inspect the domain name carefully.' :
+                                               'Minimal hyphens — normal.'
+                    },
+                    count_qmark: {
+                        label: 'Query Parameters (?)',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v > 2 ? 'warn' : 'ok',
+                        reason: v => v > 2 ? 'Multiple query strings can mask the real destination or pass stolen data.' :
+                                              'Normal number of query parameters.'
+                    },
+                    count_equal: {
+                        label: 'Key=Value Pairs (=)',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v > 4 ? 'warn' : 'ok',
+                        reason: v => v > 4 ? 'Many key=value pairs — seen in redirect and data-harvesting attacks.' :
+                                              'Normal parameter count.'
+                    },
+                    dot_depth: {
+                        label: 'Dot Depth',
+                        format: v => `${Math.round(v)} dots`,
+                        status: v => v > 5 ? 'danger' : v > 3 ? 'warn' : 'ok',
+                        reason: v => v > 5 ? 'Very complex dot structure — often used to hide the true registered domain.' :
+                                     v > 3  ? 'Moderately deep — verify the registered domain.' :
+                                               'Simple structure — normal.'
+                    },
+                    host_entropy: {
+                        label: 'Hostname Entropy',
+                        format: v => v.toFixed(2),
+                        status: v => v > 3.8 ? 'danger' : v > 3.2 ? 'warn' : 'ok',
+                        reason: v => v > 3.8 ? 'Very random-looking hostname — common in algorithmically generated phishing domains.' :
+                                     v > 3.2 ? 'Elevated randomness — inspect the domain carefully.' :
+                                               'Typical hostname randomness.'
+                    },
+                    path_segments: {
+                        label: 'Path Segments',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v > 8 ? 'warn' : 'ok',
+                        reason: v => v > 8 ? 'Long path with many segments — can hide the real destination.' :
+                                               'Normal path depth.'
+                    },
+                    query_param_count: {
+                        label: 'Query Parameters',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v > 6 ? 'warn' : 'ok',
+                        reason: v => v > 6 ? 'Many parameters — sometimes used to pass stolen tokens or track victims.' :
+                                               'Typical query size.'
+                    },
+                    max_label_len: {
+                        label: 'Longest Host Label',
+                        format: v => `${Math.round(v)} chars`,
+                        status: v => v > 40 ? 'danger' : v > 25 ? 'warn' : 'ok',
+                        reason: v => v > 40 ? 'Extremely long label — often used to pack fake brand tokens.' :
+                                     v > 25 ? 'Unusually long subdomain label.' :
+                                               'Normal label length.'
+                    },
+                    special_char_ratio: {
+                        label: 'Special Character Ratio',
+                        format: v => `${(v * 100).toFixed(1)}%`,
+                        status: v => v > 0.12 ? 'danger' : v > 0.06 ? 'warn' : 'ok',
+                        reason: v => v > 0.12 ? 'Heavy use of odd symbols — common in obfuscated phishing URLs.' :
+                                     v > 0.06 ? 'Some unusual symbols — verify the link source.' :
+                                               'Mostly normal characters.'
+                    },
+                    suspicious_tld: {
+                        label: 'Risky TLD Signal',
+                        format: v => v >= 0.85 ? '⚠ High' : v > 0 ? 'Elevated' : '✓ Low',
+                        status: v => v >= 0.85 ? 'danger' : v > 0 ? 'warn' : 'ok',
+                        reason: v => v >= 0.85 ? 'This TLD is frequently abused for disposable phishing hosts.' :
+                                     v > 0 ? 'TLD has a higher abuse reputation.' :
+                                               'Common mainstream TLD.'
+                    },
+                    phish_keyword_hits: {
+                        label: 'Sensitive Path Keywords',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v >= 4 ? 'danger' : v >= 2 ? 'warn' : 'ok',
+                        reason: v => v >= 4 ? 'Many login/verify-style words — classic credential-harvesting pattern.' :
+                                     v >= 2 ? 'Some sensitive keywords — treat with caution.' :
+                                               'Few or no sensitive keywords.'
+                    },
+                    brand_typosquat_score: {
+                        label: 'Brand Similarity (Domain)',
+                        format: v => v.toFixed(2),
+                        status: v => v > 0.75 ? 'danger' : v > 0.45 ? 'warn' : 'ok',
+                        reason: v => v > 0.75 ? 'Domain is very close to a major brand spelling — likely typosquatting.' :
+                                     v > 0.45 ? 'Some resemblance to known brands.' :
+                                               'No strong brand look‑alike signal.'
+                    },
+                    brand_in_subdomain_path_score: {
+                        label: 'Brand-in-Path / Subdomain',
+                        format: v => v.toFixed(2),
+                        status: v => v > 0.75 ? 'danger' : v > 0.45 ? 'warn' : 'ok',
+                        reason: v => v > 0.75 ? 'Trusted brand referenced outside the real registrable domain — common HTTPS trick.' :
+                                     v > 0.45 ? 'Brand-like tokens in path/subdomain while host differs.' :
+                                               'No obvious brand placement attack.'
+                    },
+                    double_slash_in_path: {
+                        label: 'Double Slash in Path',
+                        format: v => v ? '⚠ Yes' : '✓ No',
+                        status: v => v ? 'warn' : 'ok',
+                        reason: v => v ? 'Double slashes can appear in redirect / open-URL abuse patterns.' :
+                                               'No unusual double-slash pattern.'
+                    },
+                    port_in_url: {
+                        label: 'Non-Default Port',
+                        format: v => v ? '⚠ Present' : '✓ Default',
+                        status: v => v ? 'warn' : 'ok',
+                        reason: v => v ? 'Explicit port in URL — sometimes used to bypass simple filters.' :
+                                               'Standard port usage.'
+                    },
+                    longest_digit_run: {
+                        label: 'Longest Digit Run',
+                        format: v => `${Math.round(v)}`,
+                        status: v => v > 10 ? 'danger' : v > 6 ? 'warn' : 'ok',
+                        reason: v => v > 10 ? 'Long numeric runs — common in auto-generated phishing URLs.' :
+                                     v > 6 ? 'Notable digit streaks — verify legitimacy.' :
+                                               'Normal digit patterns.'
+                    },
+                    mixed_script_domain: {
+                        label: 'Mixed Scripts (IDN)',
+                        format: v => v ? '⚠ Mixed' : '✓ Single script',
+                        status: v => v ? 'danger' : 'ok',
+                        reason: v => v ? 'Mixed Unicode scripts in the hostname — strong homograph / IDN attack indicator.' :
+                                               'Single-script hostname.'
+                    },
+                    hyphen_ratio_host: {
+                        label: 'Hyphens in Host',
+                        format: v => `${(v * 100).toFixed(0)}%`,
+                        status: v => v > 0.18 ? 'danger' : v > 0.08 ? 'warn' : 'ok',
+                        reason: v => v > 0.18 ? 'Many hyphens — often used in fake brand mashups (e.g. pay-pal-secure).' :
+                                     v > 0.08 ? 'Several hyphens — inspect the domain.' :
+                                               'Few hyphens — typical.'
+                    },
+                    entropy_full_url: {
+                        label: 'Full URL Entropy',
+                        format: v => v.toFixed(2),
+                        status: v => v > 5.4 ? 'danger' : v > 4.8 ? 'warn' : 'ok',
+                        reason: v => v > 5.4 ? 'Very high entropy — URL looks randomly generated.' :
+                                     v > 4.8 ? 'Elevated entropy — may be benign tracking, but verify source.' :
+                                               'Typical entropy for hand-written URLs.'
+                    },
+                };
+
+                const tbl = document.getElementById('topFeaturesList');
+                tbl.innerHTML = '';
+                const raw = data.raw_features || {};
+                Object.entries(FEATURE_META).forEach(([key, meta]) => {
+                    const val = raw[key];
+                    if (val === undefined) return;
+                    const status = meta.status(val);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="width:14px"><span class="sig-dot ${status}"></span></td>
+                        <td class="sig-label">${meta.label}</td>
+                        <td class="sig-value">${meta.format(val)}</td>
+                        <td class="sig-reason">${meta.reason(val)}</td>
+                    `;
+                    tbl.appendChild(tr);
+                });
+                // Show signals card only for non-safe results
+                document.getElementById('signalsCard').style.display =
+                    data.verdict === 'Safe' ? 'none' : 'block';
+
+                lastNotifyMessage = `SHIELD Scan | URL: ${targetUrl} | Verdict: ${data.verdict} | Fraud score: ${pct}%`;
+                resultSec.classList.add('show');
+
+                speakAlert(data.verdict, targetUrl);
+
+                if (data.verdict === 'Malicious') {
+                    blockOverlay.classList.add('show');
+                    sendNotify('Malicious');
+                } else if (data.verdict === 'Suspicious') {
+                    sendNotify('Suspicious');
+                }
+
+            } catch (err) {
+                alert(err.message || 'Unable to analyse this URL right now.');
+            } finally {
+                scanBtn.disabled = false;
+                loading.classList.remove('show');
+            }
+        }
+    </script>
+</body>
+</html>
